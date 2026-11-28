@@ -721,3 +721,4 @@ def admin_creer_offre_abonnement(
     db.commit()
     db.refresh(offre)
     return OffreOut.model_validate(offre)
+
