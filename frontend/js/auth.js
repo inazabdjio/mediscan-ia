@@ -47,23 +47,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         return;
       }
     }
-  } else if (localStorage.getItem(STORAGE_KEYS.MANUAL_LOGOUT) !== "1") {
-    try {
-      const bootstrapRes = await fetch(`${API_BASE_URL}/api/auth/bootstrap-admin`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" }
-      });
-      if (bootstrapRes.ok) {
-        const bootstrapData = await bootstrapRes.json();
-        if (bootstrapData.access_token && bootstrapData.user) {
-          saveSession(bootstrapData.access_token, bootstrapData.user);
-          redirectByRole(bootstrapData.user.role);
-          return;
-        }
-      }
-    } catch {
-      // Si le serveur ne répond pas immédiatement, on affiche l'écran de connexion normalement
-    }
   }
 
   showAuthScreen();
