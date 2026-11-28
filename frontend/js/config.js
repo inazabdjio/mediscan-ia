@@ -1,7 +1,10 @@
-const API_BASE_URL =
-  window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
-    ? "http://127.0.0.1:8000"
-    : "https://mediscan-ia-api.onrender.com";
+const isLocalWebDev =
+  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") &&
+  (window.location.port === "5500" || window.location.port === "3000" || window.location.port === "8080");
+
+const API_BASE_URL = isLocalWebDev
+  ? "http://127.0.0.1:8000"
+  : "https://mediscan-ia-api.onrender.com";
 
 const STORAGE_KEYS = {
   TOKEN: "mediscan_access_token",
