@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>MediScan IA - Connexion</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="auth-page">
+  <div class="app-container">
+    <div class="brand-header">
+      <div class="brand-logo">+</div>
+      <h1>MediScan IA</h1>
+      <p>Catalogue pharmaceutique & Assistant IA Gemini</p>
+    </div>
+
+    <div id="session-loader" class="loader-overlay">Vérification de votre session...</div>
+
+    <div id="auth-wrapper" class="hidden">
+      <div class="tabs">
+        <button type="button" class="tab-btn active" id="tab-login">Connexion</button>
+        <button type="button" class="tab-btn" id="tab-register">Inscription</button>
+      </div>
+
+      <div id="alert-box" class="alert"></div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label for="login-email">Adresse email</label>
+          <input type="email" id="login-email" placeholder="exemple@domaine.com" required autocomplete="email" />
+        </div>
+        <div class="form-group">
+          <label for="login-password">Mot de passe</label>
+          <input type="password" id="login-password" placeholder="••••••••" required autocomplete="current-password" />
+        </div>
+        <button type="submit" class="btn-primary" id="btn-login">Se connecter</button>
+      </form>
+
+      <form id="register-form" class="hidden">
+        <div class="form-group">
+          <label for="reg-nom">Nom complet</label>
+          <input type="text" id="reg-nom" placeholder="Ex: Ina Zabdjio" required />
+        </div>
+        <div class="form-group">
+          <label for="reg-email">Adresse email</label>
+          <input type="email" id="reg-email" placeholder="exemple@domaine.com" required />
+        </div>
+        <div class="form-group">
+          <label for="reg-role">Rôle</label>
+          <select id="reg-role" required>
+            <option value="USAGER">Usager (Grand Public)</option>
+            <option value="PROFESSIONNEL">Professionnel de Santé</option>
+          </select>
+        </div>
+        <div id="pro-fields" class="hidden">
+          <div class="form-group">
+            <label for="reg-ordre">Numéro d'ordre</label>
+            <input type="text" id="reg-ordre" placeholder="Ex: ONMC-2026-88" />
+          </div>
+          <div class="form-group">
+            <label for="reg-specialite">Spécialité</label>
+            <input type="text" id="reg-specialite" placeholder="Ex: Pharmacien / Médecin" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="reg-password">Mot de passe (min. 6 caractères)</label>
+          <input type="password" id="reg-password" minlength="6" placeholder="••••••••" required />
+        </div>
+        <button type="submit" class="btn-primary" id="btn-register">Créer mon compte</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>

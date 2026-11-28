@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>MediScan IA - Administration</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="dash-shell">
+    <header class="dash-hero hero-admin">
+      <div>
+        <div class="hero-title" id="a-nom">Administrateur Système</div>
+        <div class="hero-sub" id="a-email">admin@mediscan.cm</div>
+        <span class="hero-pill">Catalogue • Utilisateurs • Monitoring</span>
+      </div>
+      <button type="button" class="btn-logout" onclick="logoutUser()">Se déconnecter</button>
+    </header>
+
+    <div id="admin-alert" class="alert"></div>
+
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-val" id="st-users">0</div>
+        <div class="stat-lbl">Utilisateurs</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="st-pros">0</div>
+        <div class="stat-lbl">Pros en attente</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="st-meds">0/0</div>
+        <div class="stat-lbl">Médicaments validés</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="st-consults">0</div>
+        <div class="stat-lbl">Consultations IA</div>
+      </div>
+    </div>
+
+    <!-- VUE 1 : MONITORING & AUDIT IA -->
+    <section id="view-monitoring">
+      <div class="surface-card">
+        <h3>Audit des Réponses IA</h3>
+        <div id="audit-list">Chargement...</div>
+      </div>
+    </section>
+
+    <!-- VUE 2 : CATALOGUE -->
+    <section id="view-admin-catalogue" class="hidden">
+      <div class="surface-card">
+        <h3>Validation & Gestion du Catalogue</h3>
+        <div id="admin-catalogue-list" class="grid-cards">Chargement...</div>
+      </div>
+    </section>
+
+    <!-- VUE 3 : UTILISATEURS & PROFESSIONNELS -->
+    <section id="view-utilisateurs" class="hidden">
+      <div class="surface-card">
+        <h3>Gestion des Professionnels</h3>
+        <div id="pros-pending-list">Chargement...</div>
+      </div>
+
+      <div class="surface-card">
+        <h3>Profils enregistrés (Usagers, Professionnels, Admins)</h3>
+        <div class="form-group">
+          <input type="text" id="search-users" placeholder="Filtrer par nom, email ou rôle..." />
+        </div>
+        <div id="users-list">Chargement...</div>
+      </div>
+    </section>
+
+    <!-- VUE 4 : PLANS IA -->
+    <section id="view-admin-plans" class="hidden">
+      <div class="surface-card">
+        <h3>Configuration des Plans IA</h3>
+        <div id="admin-plans-list" class="plan-grid">Chargement...</div>
+      </div>
+    </section>
+  </div>
+
+  <nav class="bottom-nav">
+    <button type="button" class="nav-item active" data-view="view-monitoring">Monitoring</button>
+    <button type="button" class="nav-item" data-view="view-admin-catalogue">Catalogue</button>
+    <button type="button" class="nav-item" data-view="view-utilisateurs">Utilisateurs</button>
+    <button type="button" class="nav-item" data-view="view-admin-plans">Plans IA</button>
+  </nav>
+
+  <script src="js/config.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

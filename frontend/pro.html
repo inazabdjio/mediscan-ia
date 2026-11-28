@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1e3a8a" />
+  <title>MediScan IA - Dashboard Professionnel</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="dash-shell">
+    <header class="dash-hero hero-pro">
+      <div>
+        <div class="hero-title" id="p-nom">Dashboard Professionnel de Santé</div>
+        <div class="hero-sub" id="p-specialite">Chargement...</div>
+        <span class="hero-pill" id="p-points">0 points de contribution</span>
+      </div>
+      <button type="button" class="btn-logout" onclick="logoutUser()">Se déconnecter</button>
+    </header>
+
+    <div id="pro-alert" class="alert"></div>
+
+    <section id="p-view-ajout">
+      <div class="surface-card">
+        <h3>Ajouter un Médicament au Catalogue</h3>
+        <form id="add-med-form">
+          <div class="form-group">
+            <label for="m-nom">Nom commercial</label>
+            <input type="text" id="m-nom" required placeholder="Ex: Augmentin 1g" />
+          </div>
+          <div class="form-group">
+            <label for="m-principe">Principe actif</label>
+            <input type="text" id="m-principe" required placeholder="Ex: Amoxicilline / Acide clavulanique" />
+          </div>
+          <div class="form-group">
+            <label for="m-posologie">Posologie</label>
+            <textarea id="m-posologie" required placeholder="Posologie recommandée..."></textarea>
+          </div>
+          <div class="form-group">
+            <label for="m-effets">Effets secondaires & contre-indications</label>
+            <textarea id="m-effets" required placeholder="Effets secondaires et précautions..."></textarea>
+          </div>
+          <div class="form-group">
+            <label for="m-prescription">Statut de délivrance</label>
+            <select id="m-prescription">
+              <option value="true">Sans ordonnance</option>
+              <option value="false">Sur ordonnance</option>
+            </select>
+          </div>
+          <button type="submit" class="btn-primary">Soumettre pour vote des pairs</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="p-view-catalogue" class="hidden">
+      <div class="surface-card">
+        <h3>Validation par les Pairs & Cycle de Vie</h3>
+        <div id="pro-meds-grid" class="grid-cards">Chargement...</div>
+      </div>
+    </section>
+
+    <section id="p-view-eval" class="hidden">
+      <div class="surface-card">
+        <h3>Évaluation Scientifique IA (Précision, Rappel, F-Score)</h3>
+        <div class="form-group">
+          <label for="eval-q">Question évaluée</label>
+          <input type="text" id="eval-q" value="Quelle est la dose maximale de paracétamol par jour ?" />
+        </div>
+        <div class="form-group">
+          <label for="eval-ref">Réponse de référence</label>
+          <input type="text" id="eval-ref" value="Maximum 3 g par 24h chez l'adulte." />
+        </div>
+        <div class="form-group">
+          <label for="eval-ia">Réponse produite par l'IA</label>
+          <input type="text" id="eval-ia" value="Maximum 3 g par jour chez l'adulte." />
+        </div>
+        <div class="form-group">
+          <label for="eval-ok">Réponse exacte / pertinente ?</label>
+          <select id="eval-ok">
+            <option value="true">Oui</option>
+            <option value="false">Non</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="eval-total">Nombre total de bonnes réponses existantes</label>
+          <input type="number" id="eval-total" min="1" value="1" />
+        </div>
+        <button type="button" class="btn-primary" id="btn-eval">Calculer les métriques</button>
+        <div id="eval-res" class="hidden"></div>
+      </div>
+    </section>
+  </div>
+
+  <nav class="bottom-nav">
+    <button type="button" class="nav-item active" data-view="p-view-ajout">Ajouter</button>
+    <button type="button" class="nav-item" data-view="p-view-catalogue">Catalogue & Vote</button>
+    <button type="button" class="nav-item" data-view="p-view-eval">Évaluation IA</button>
+  </nav>
+
+  <script src="js/config.js"></script>
+  <script src="js/pro.js"></script>
+</body>
+</html>

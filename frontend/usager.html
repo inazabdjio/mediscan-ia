@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>MediScan IA - Espace Usager</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+</head>
+<body>
+  <div class="dash-shell">
+    <header class="dash-hero hero-usager" id="main-hero">
+      <div>
+        <div class="hero-title" id="u-nom">Espace Usager</div>
+        <div class="hero-sub" id="u-email">Chargement...</div>
+        <span class="hero-pill" id="u-plan-badge">Plan IA : FREE</span>
+      </div>
+      <button type="button" class="btn-logout" onclick="logoutUser()">Se déconnecter</button>
+    </header>
+
+    <!-- Visible uniquement si l'utilisateur connecté a le rôle ADMINISTRATEUR -->
+    <div id="admin-role-switcher" class="admin-role-switcher hidden">
+      <div class="admin-switcher-label">
+        <span>Session Administrateur (gestion globale)</span>
+        <span id="admin-context-label">Vue : Usager</span>
+      </div>
+      <div class="role-switch-grid">
+        <button type="button" class="role-switch-btn active" id="switch-to-usager">Espace Usager</button>
+        <button type="button" class="role-switch-btn" id="switch-to-pro">Espace Pro</button>
+        <button type="button" class="role-switch-btn" id="switch-to-admin">Espace Admin</button>
+      </div>
+    </div>
+
+    <div class="disclaimer-bar">
+      <strong>Avertissement :</strong> Informations éducatives uniquement. Consultez un médecin ou un pharmacien avant toute prise de médicament.
+    </div>
+
+    <div id="usager-alert" class="alert"></div>
+
+    <!-- VUE 1 : ASSISTANT IA -->
+    <section id="view-assistant">
+      <div class="surface-card">
+        <h3>Assistant IA Gemini</h3>
+        <p class="card-lead">
+          Saisissez le nom du médicament ou scannez son <strong>QR code / code-barres</strong> pour récupérer son nom, puis posez votre question.
+        </p>
+
+        <div class="mode-tabs">
+          <button type="button" class="tab-btn active" id="mode-nom-btn">1. Par nom</button>
+          <button type="button" class="tab-btn" id="mode-scan-btn">2. Scanner QR</button>
+        </div>
+
+        <!-- MODE 1 : SAISIE PAR NOM -->
+        <div id="box-option-nom" class="form-group">
+          <label for="med-nom-input">Nom du médicament</label>
+          <input type="text" id="med-nom-input" placeholder="Ex: Spasfon, Doliprane, Amoxicilline..." />
+        </div>
+
+        <!-- MODE 2 : SCANNER QR CODE / CODE-BARRES EN DIRECT -->
+        <div id="box-option-scan" class="form-group hidden">
+          <label>Scanner le QR code du médicament</label>
+          <div class="scanner-box">
+            <div class="camera-stage">
+              <video id="camera-video" class="camera-video hidden" playsinline autoplay muted></video>
+              <div id="qr-frame" class="qr-frame hidden"></div>
+              <div id="camera-placeholder" style="font-size:0.84rem;color:#94a3b8;padding:18px;text-align:center;">
+                Appuyez sur « Lancer le scan QR » pour lire le code du médicament.
+              </div>
+            </div>
+            <div class="camera-controls">
+              <button type="button" class="btn-primary" id="btn-start-qr">Lancer le scan QR</button>
+              <button type="button" class="btn-secondary" id="btn-stop-qr" disabled>Fermer la caméra</button>
+            </div>
+          </div>
+          <canvas id="qr-canvas" class="hidden"></canvas>
+
+          <div id="scan-progress-box" class="status-progress-box hidden">
+            <div class="spinner"></div>
+            <div>
+              <strong>Scan QR en cours...</strong> Positionnez le QR code ou code-barres dans le cadre. La lecture peut prendre quelques secondes selon la lumière et la mise au point.
+            </div>
+          </div>
+
+          <div id="qr-result-banner" class="qr-detected-box hidden">
+            <strong>Médicament détecté :</strong> <span id="qr-detected-name"></span>
+          </div>
+        </div>
+
+        <!-- QUESTION DE L'USAGER -->
+        <div class="form-group">
+          <label for="med-question-input">Votre question</label>
+          <textarea id="med-question-input" placeholder="Ex: Quelle est sa posologie ? Quels sont les effets secondaires ? Est-ce compatible avec mes contraintes ?"></textarea>
+        </div>
+
+        <button type="button" class="btn-primary" id="btn-analyser">Poser la question à Gemini</button>
+
+        <div id="ia-progress-box" class="status-progress-box hidden">
+          <div class="spinner"></div>
+          <div>
+            <strong>Analyse Gemini en cours...</strong> La génération de la réponse peut prendre quelques secondes selon la complexité de la question. Merci de patienter.
+          </div>
+        </div>
+
+        <div id="ia-result-box" class="hidden"></div>
+      </div>
+    </section>
+
+    <!-- VUE 2 : CATALOGUE -->
+    <section id="view-catalogue" class="hidden">
+      <div class="surface-card">
+        <h3>Catalogue des Médicaments</h3>
+        <div class="form-group">
+          <input type="text" id="search-catalogue" placeholder="Rechercher un médicament ou principe actif..." />
+        </div>
+        <div id="catalogue-grid" class="grid-cards">Chargement...</div>
+      </div>
+    </section>
+
+    <!-- VUE 3 : CONTRAINTES -->
+    <section id="view-contraintes" class="hidden">
+      <div class="surface-card">
+        <h3>Mes Contraintes Médicales</h3>
+        <form id="contraintes-form">
+          <div class="form-group">
+            <label for="c-allergies">Allergies</label>
+            <input type="text" id="c-allergies" placeholder="Ex: Pénicilline" />
+          </div>
+          <div class="form-group">
+            <label for="c-conditions">Pathologies / état particulier</label>
+            <input type="text" id="c-conditions" placeholder="Ex: Grossesse, Hypertension" />
+          </div>
+          <div class="form-group">
+            <label for="c-traitements">Traitements en cours / restrictions</label>
+            <input type="text" id="c-traitements" placeholder="Ex: Anticoagulant" />
+          </div>
+          <button type="submit" class="btn-primary">Enregistrer mes contraintes</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- VUE 4 : PLANS IA & HISTORIQUE -->
+    <section id="view-abonnements" class="hidden">
+      <div class="surface-card">
+        <h3>Abonnements Qualité IA</h3>
+        <div id="plans-grid" class="plan-grid">Chargement...</div>
+      </div>
+      <div class="surface-card">
+        <h3>Historique des questions</h3>
+        <div id="historique-list">Chargement...</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- FENÊTRE DE RÈGLEMENT D'ABONNEMENT -->
+  <div id="paiement-modal" class="hidden" style="position:fixed;inset:0;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:1000;">
+    <div class="surface-card" style="width:100%;max-width:420px;margin:0;box-shadow:0 20px 45px rgba(0,0,0,0.22);">
+      <h3 style="margin-top:0;">Activation de l'abonnement</h3>
+      <p class="card-lead" style="margin-bottom:12px;">
+        Offre sélectionnée : <strong id="pay-plan-nom">-</strong> — Montant : <strong id="pay-plan-montant">0 FCFA/mois</strong>
+      </p>
+
+      <div class="form-group">
+        <label for="pay-methode">Mode de paiement</label>
+        <select id="pay-methode">
+          <option value="MTN_MOMO">MTN Mobile Money</option>
+          <option value="ORANGE_MONEY">Orange Money</option>
+          <option value="CARTE_BANCAIRE">Carte Bancaire</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="pay-telephone" id="pay-telephone-label">Numéro MTN Mobile Money</label>
+        <input type="tel" id="pay-telephone" placeholder="Ex: 670123456 ou +2250501020304" maxlength="23" />
+        <small id="pay-operateur-hint" style="display:block;margin-top:6px;font-size:0.78rem;color:var(--muted);">
+          Compatible avec les numéros mobiles des pays en FCFA (avec ou sans indicatif pays).
+        </small>
+      </div>
+
+      <div id="pay-error-box" class="alert hidden" style="margin-bottom:12px;"></div>
+
+      <div id="pay-processing" class="status-progress-box hidden" style="margin-bottom:12px;">
+        <div class="spinner"></div>
+        <div><strong>Traitement de la transaction en cours...</strong> Merci de patienter.</div>
+      </div>
+
+      <div class="row-actions" style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" class="btn-secondary" id="btn-annuler-paiement" style="width:auto;">Annuler</button>
+        <button type="button" class="btn-primary" id="btn-confirmer-paiement" style="width:auto;">Confirmer le paiement</button>
+      </div>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <button type="button" class="nav-item active" data-view="view-assistant">Assistant IA</button>
+    <button type="button" class="nav-item" data-view="view-catalogue">Catalogue</button>
+    <button type="button" class="nav-item" data-view="view-contraintes">Contraintes</button>
+    <button type="button" class="nav-item" data-view="view-abonnements">Plans IA</button>
+  </nav>
+
+  <script src="js/config.js"></script>
+  <script src="js/usager.js"></script>
+</body>
+</html>

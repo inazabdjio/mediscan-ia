@@ -1,0 +1,25 @@
+# Fichiers sensibles et environnements locaux
+.env
+.env.*
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Dossiers temporaires / build
+node_modules/
+android/
+dist/
+build/
+
+# Fichiers système
+.DS_Store
+Thumbs.db
+
+
+backend/.env
+backend/.env.*
+backend/venv/
+backend/__pycache__/
+**/__pycache__/
+**/*.pyc
