@@ -1,49 +1,82 @@
-name: Build Android APK (MediScan IA)
+name: Build Android APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
+    paths:
+      - "frontend/**"
+      - ".github/workflows/build-apk.yml"
 
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout code
+      - name: Cloner le dépôt
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Installer Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "20"
 
-      - name: Setup Java 17
+      - name: Installer Java (JDK 17)
         uses: actions/setup-java@v4
         with:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Setup Android SDK
+      - name: Installer Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Initialize Capacitor Android wrapper around PWA
+      - name: Installer Platform 34 et Build-Tools
         run: |
-          mkdir -p android-wrapper
-          cd android-wrapper
-          npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init "MediScan IA" "cm.mediscan.ia" --web-dir ../frontend
-          npx cap add android
-          npx cap sync android
+          yes | sdkmanager "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Build Debug APK
+      - name: Initialiser Capacitor et copier le frontend
         run: |
-          cd android-wrapper/android
+          mkdir -p android-build
+          cd android-build
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap init "MediScan IA" "cm.mediscan.app" --web-dir ../frontend
+          npx cap add android
+
+      - name: Configurer permissions et accès réseau dans AndroidManifest.xml
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+
+          manifest_path = Path("android-build/android/app/src/main/AndroidManifest.xml")
+          content = manifest_path.read_text(encoding="utf-8")
+
+          permissions = [
+              '<uses-permission android:name="android.permission.INTERNET" />',
+              '<uses-permission android:name="android.permission.CAMERA" />',
+          ]
+          for perm in permissions:
+              if perm not in content:
+                  content = content.replace("<application", f"{perm}\n    <application", 1)
+
+          if 'android:usesCleartextTraffic="true"' not in content:
+              content = content.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
+
+          manifest_path.write_text(content, encoding="utf-8")
+          EOF
+
+      - name: Synchroniser Capacitor et compiler l'APK debug
+        run: |
+          cd android-build
+          npx cap copy android
+          cd android
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload APK artifact
+      - name: Publier l'APK dans les Artifacts GitHub
         uses: actions/upload-artifact@v4
         with:
-          name: mediscan-ia-debug-apk
-          path: android-wrapper/android/app/build/outputs/apk/debug/app-debug.apk
+          name: mediscan-ia-apk
+          path: android-build/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
