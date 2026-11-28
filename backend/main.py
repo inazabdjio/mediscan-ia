@@ -52,6 +52,12 @@ class StatutMedicamentAdminUpdate(BaseModel):
     motif_depreciation: Optional[str] = None
 
 
+class AdminCreatePayload(BaseModel):
+    nom: str
+    email: str
+    mot_de_passe: str
+
+
 def ensure_schema_compatibility():
     with engine.begin() as conn:
         conn.execute(text("ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS traitements_en_cours TEXT;"))
@@ -220,6 +226,23 @@ app.add_middleware(
 @app.get("/")
 def health_check():
     return {"status": "online", "service": "MediScan IA API v3"}
+
+
+@app.post("/api/auth/bootstrap-admin", response_model=AuthResponse)
+def bootstrap_default_admin(db: Session = Depends(get_db)):
+    seed_initial_data()
+    admin_email = os.getenv("ADMIN_DEFAULT_EMAIL", "admin@mediscan.cm").lower().strip()
+    admin_user = db.query(Utilisateur).filter(Utilisateur.email == admin_email).first()
+
+    if not admin_user or admin_user.role != "ADMIN" or admin_user.statut_compte != "ACTIF":
+        raise HTTPException(status_code=404, detail="Administrateur par défaut indisponible.")
+
+    token = create_access_token(admin_user.id, admin_user.role)
+    return AuthResponse(
+        access_token=token,
+        user=UserOut.model_validate(admin_user),
+        message="Connexion administrateur par défaut active.",
+    )
 
 
 @app.post("/api/auth/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
@@ -542,6 +565,32 @@ def evaluer_systeme_ia(
         points_gagnes=POINTS_PAR_EVALUATION,
         nouveau_total_points=current_user.points_contribution,
     )
+
+
+@app.post("/api/admin/administrateurs", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+def admin_creer_administrateur(
+    payload: AdminCreatePayload,
+    current_user: Utilisateur = Depends(require_role("ADMIN")),
+    db: Session = Depends(get_db),
+):
+    email_clean = payload.email.lower().strip()
+    if db.query(Utilisateur).filter(Utilisateur.email == email_clean).first():
+        raise HTTPException(status_code=409, detail="Un compte existe déjà avec cet email.")
+
+    if len(payload.mot_de_passe) < 6:
+        raise HTTPException(status_code=400, detail="Le mot de passe doit contenir au moins 6 caractères.")
+
+    nouvel_admin = Utilisateur(
+        nom=payload.nom.strip(),
+        email=email_clean,
+        mot_de_passe_hash=hash_password(payload.mot_de_passe),
+        role="ADMIN",
+        statut_compte="ACTIF",
+    )
+    db.add(nouvel_admin)
+    db.commit()
+    db.refresh(nouvel_admin)
+    return UserOut.model_validate(nouvel_admin)
 
 
 @app.get("/api/admin/utilisateurs", response_model=List[UserOut])

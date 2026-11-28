@@ -5,10 +5,12 @@ const API_BASE_URL =
 
 const STORAGE_KEYS = {
   TOKEN: "mediscan_access_token",
-  USER: "mediscan_user_profile"
+  USER: "mediscan_user_profile",
+  MANUAL_LOGOUT: "mediscan_manual_logout"
 };
 
 function saveSession(token, user) {
+  localStorage.removeItem(STORAGE_KEYS.MANUAL_LOGOUT);
   localStorage.setItem(STORAGE_KEYS.TOKEN, token);
   localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
 }
@@ -30,6 +32,7 @@ function getStoredUser() {
 function logoutUser() {
   localStorage.removeItem(STORAGE_KEYS.TOKEN);
   localStorage.removeItem(STORAGE_KEYS.USER);
+  localStorage.setItem(STORAGE_KEYS.MANUAL_LOGOUT, "1");
   window.location.href = "index.html";
 }
 
