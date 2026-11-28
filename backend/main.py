@@ -1,5 +1,6 @@
 import os
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from typing import Optional, List
 from pydantic import BaseModel
 from fastapi import FastAPI, Depends, HTTPException, status, UploadFile, File, Form
@@ -218,8 +219,22 @@ app.add_middleware(
 
 
 @app.get("/")
+def root_status():
+    return {
+        "status": "online",
+        "service": "MediScan IA API v3",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@app.get("/health", status_code=status.HTTP_200_OK)
 def health_check():
-    return {"status": "online", "service": "MediScan IA API v3"}
+    """Endpoint léger dédié au monitoring et au maintien en éveil de l'instance Render."""
+    return {
+        "status": "ok",
+        "service": "MediScan IA API v3",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
 
 
 @app.post("/api/auth/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
@@ -672,3 +687,5 @@ def admin_creer_offre_abonnement(
     db.commit()
     db.refresh(offre)
     return OffreOut.model_validate(offre)
+
+

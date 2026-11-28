@@ -12,6 +12,52 @@ const STORAGE_KEYS = {
   MANUAL_LOGOUT: "mediscan_manual_logout"
 };
 
+// Réveil automatique et silencieux du backend Render dès l'ouverture de l'application
+let backendWarmupPromise = null;
+
+function wakeUpBackend() {
+  if (isLocalWebDev) return Promise.resolve();
+
+  if (!backendWarmupPromise) {
+    backendWarmupPromise = fetch(`${API_BASE_URL}/health`, {
+      method: "GET",
+      cache: "no-store"
+    })
+      .then((res) => {
+        if (!res.ok && res.status === 404) {
+          return fetch(`${API_BASE_URL}/`, { method: "GET", cache: "no-store" });
+        }
+        return res;
+      })
+      .catch(() => null)
+      .finally(() => {
+        // Autorise un nouveau ping après 10 minutes d'inactivité
+        setTimeout(() => {
+          backendWarmupPromise = null;
+        }, 10 * 60 * 1000);
+      });
+  }
+
+  return backendWarmupPromise;
+}
+
+// Déclenche le réveil dès que config.js est chargé
+wakeUpBackend();
+
+// Utilitaire fetch robuste : attend le réveil et retente une fois si le serveur sortait de veille
+async function fetchWithRetry(url, options = {}, retries = 1) {
+  try {
+    return await fetch(url, options);
+  } catch (err) {
+    if (retries > 0) {
+      await wakeUpBackend();
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      return fetchWithRetry(url, options, retries - 1);
+    }
+    throw err;
+  }
+}
+
 function saveSession(token, user) {
   localStorage.removeItem(STORAGE_KEYS.MANUAL_LOGOUT);
   localStorage.setItem(STORAGE_KEYS.TOKEN, token);
