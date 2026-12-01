@@ -68,17 +68,49 @@ jobs:
           manifest_path.write_text(content, encoding="utf-8")
           EOF
 
-      - name: Synchroniser Capacitor et compiler l'APK debug
+      - name: Optimiser la taille et signer la Release
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+
+          p = Path("android-build/android/app/build.gradle")
+          t = p.read_text(encoding="utf-8")
+
+          # 1. Activer la compression pour réduire la taille
+          t = t.replace("minifyEnabled false", "minifyEnabled true")
+          t = t.replace("shrinkResources false", "shrinkResources true")
+
+          # 2. Si minify n'existe pas, on l'ajoute dans release
+          if "minifyEnabled true" not in t:
+              t = t.replace(
+                  "release {",
+                  "release {\n            minifyEnabled true\n            shrinkResources true",
+                  1
+              )
+
+          # 3. Signer la Release avec le debug keystore pour que ça s'installe
+          if "signingConfig signingConfigs.debug" not in t:
+              t = t.replace(
+                  "release {",
+                  "release {\n            signingConfig signingConfigs.debug",
+                  1
+              )
+
+          p.write_text(t, encoding="utf-8")
+          print("build.gradle optimise OK")
+          EOF
+
+      - name: Synchroniser Capacitor et compiler l'APK release
         run: |
           cd android-build
           npx cap copy android
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
       - name: Publier l'APK dans les Artifacts GitHub
         uses: actions/upload-artifact@v4
         with:
           name: mediscan-ia-apk
-          path: android-build/android/app/build/outputs/apk/debug/app-debug.apk
+          path: android-build/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
