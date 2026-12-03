@@ -16,6 +16,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     return;
   }
 
+  const requester = typeof fetchWithRetry === "function"
+    ? (url, opts, retries = 1, timeoutMs = 20000) => fetchWithRetry(url, opts, retries, timeoutMs)
+    : (url, opts) => fetch(url, opts);
+
   let catalogueCache = [];
   let plansCache = [];
   let currentPlan = "FREE";
@@ -408,9 +412,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   async function chargerCatalogueSilencieux() {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/catalogue`, {
+      const res = await requester(`${API_BASE_URL}/api/catalogue`, {
         headers: { Authorization: `Bearer ${token}` }
-      });
+      }, 1, 20000);
       if (res.ok) {
         catalogueCache = await res.json();
       }
@@ -420,33 +424,37 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   async function chargerProfil() {
-    const res = await fetch(`${API_BASE_URL}/api/auth/me`, {
-      headers: { Authorization: `Bearer ${token}` }
-    });
-    if (!res.ok) {
-      logoutUser();
-      return;
+    try {
+      const res = await requester(`${API_BASE_URL}/api/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` }
+      }, 1, 20000);
+      if (!res.ok) {
+        logoutUser();
+        return;
+      }
+      const user = await res.json();
+
+      if (user.role !== "USAGER" && user.role !== "ADMINISTRATEUR" && user.role !== "ADMIN") {
+        redirectByRole(user.role);
+        return;
+      }
+
+      saveSession(token, user);
+      configurerSwitchAdmin(user);
+
+      currentPlan = user.formule_abonnement || "FREE";
+      document.getElementById("u-nom").textContent = user.nom;
+      document.getElementById("u-email").textContent = user.email;
+      document.getElementById("u-plan-badge").textContent =
+        user.role === "ADMINISTRATEUR" || user.role === "ADMIN"
+          ? `Rôle : ADMIN • Plan : ${currentPlan}`
+          : `Plan IA : ${currentPlan}`;
+      document.getElementById("c-allergies").value = user.allergies || "";
+      document.getElementById("c-conditions").value = user.conditions_medicales || "";
+      document.getElementById("c-traitements").value = user.traitements_en_cours || "";
+    } catch (err) {
+      showAlert(err && err.message ? err.message : "Impossible de charger le profil.");
     }
-    const user = await res.json();
-
-    if (user.role !== "USAGER" && user.role !== "ADMINISTRATEUR" && user.role !== "ADMIN") {
-      redirectByRole(user.role);
-      return;
-    }
-
-    saveSession(token, user);
-    configurerSwitchAdmin(user);
-
-    currentPlan = user.formule_abonnement || "FREE";
-    document.getElementById("u-nom").textContent = user.nom;
-    document.getElementById("u-email").textContent = user.email;
-    document.getElementById("u-plan-badge").textContent =
-      user.role === "ADMINISTRATEUR" || user.role === "ADMIN"
-        ? `Rôle : ADMIN • Plan : ${currentPlan}`
-        : `Plan IA : ${currentPlan}`;
-    document.getElementById("c-allergies").value = user.allergies || "";
-    document.getElementById("c-conditions").value = user.conditions_medicales || "";
-    document.getElementById("c-traitements").value = user.traitements_en_cours || "";
   }
 
   btnAnalyser.addEventListener("click", async () => {
@@ -477,13 +485,27 @@ document.addEventListener("DOMContentLoaded", async () => {
     );
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/usager/analyser`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        body: fd
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Erreur Gemini.");
+      const res = await requester(
+        `${API_BASE_URL}/api/usager/analyser`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: fd
+        },
+        1,
+        55000
+      );
+
+      let data = null;
+      try {
+        data = await res.json();
+      } catch {
+        data = null;
+      }
+
+      if (!res.ok) {
+        throw new Error((data && data.detail) || `Erreur serveur (${res.status}).`);
+      }
 
       let alertBadge = "badge-info";
       if (data.niveau_alerte === "ALERTE") alertBadge = "badge-alert";
@@ -503,7 +525,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       `;
       box.classList.remove("hidden");
     } catch (err) {
-      showAlert(err.message);
+      const message = err && err.message ? err.message : "Erreur de connexion au serveur.";
+      showAlert(
+        message === "Failed to fetch"
+          ? "Connexion réseau interrompue. Vérifiez votre accès internet et réessayez."
+          : message
+      );
     } finally {
       setIaProgress(false);
       btnAnalyser.disabled = false;
@@ -548,11 +575,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
 
   async function chargerCatalogue() {
-    const res = await fetch(`${API_BASE_URL}/api/catalogue`, {
-      headers: { Authorization: `Bearer ${token}` }
-    });
-    catalogueCache = await res.json();
-    renderCatalogue(catalogueCache);
+    try {
+      const res = await requester(`${API_BASE_URL}/api/catalogue`, {
+        headers: { Authorization: `Bearer ${token}` }
+      }, 1, 20000);
+      if (!res.ok) throw new Error("Impossible de charger le catalogue.");
+      catalogueCache = await res.json();
+      renderCatalogue(catalogueCache);
+    } catch (err) {
+      showAlert(err && err.message ? err.message : "Erreur de chargement du catalogue.");
+    }
   }
 
   document.getElementById("search-catalogue").addEventListener("input", (e) => {
@@ -565,57 +597,66 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   document.getElementById("contraintes-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const res = await fetch(`${API_BASE_URL}/api/usager/contraintes`, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`
-      },
-      body: JSON.stringify({
-        allergies: document.getElementById("c-allergies").value.trim() || null,
-        conditions_medicales: document.getElementById("c-conditions").value.trim() || null,
-        traitements_en_cours: document.getElementById("c-traitements").value.trim() || null
-      })
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      showAlert(data.detail || "Erreur.");
-      return;
+    try {
+      const res = await requester(`${API_BASE_URL}/api/usager/contraintes`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          allergies: document.getElementById("c-allergies").value.trim() || null,
+          conditions_medicales: document.getElementById("c-conditions").value.trim() || null,
+          traitements_en_cours: document.getElementById("c-traitements").value.trim() || null
+        })
+      }, 1, 20000);
+      const data = await res.json();
+      if (!res.ok) {
+        showAlert(data.detail || "Erreur.");
+        return;
+      }
+      saveSession(token, data);
+      showAlert("Contraintes enregistrées.", "success");
+    } catch (err) {
+      showAlert(err && err.message ? err.message : "Erreur lors de l'enregistrement des contraintes.");
     }
-    saveSession(token, data);
-    showAlert("Contraintes enregistrées.", "success");
   });
 
   async function chargerPlans() {
-    const res = await fetch(`${API_BASE_URL}/api/abonnements/offres`, {
-      headers: { Authorization: `Bearer ${token}` }
-    });
-    const plans = await res.json();
-    plansCache = Array.isArray(plans) ? plans : [];
-    document.getElementById("plans-grid").innerHTML = plansCache
-      .map((p) => {
-        const active = p.nom_formule === currentPlan;
-        const estPayant = Number(p.tarif_mensuel || 0) > 0;
-        const libelleBouton = active
-          ? "Plan actuel"
-          : estPayant
-            ? `Souscrire (${p.tarif_mensuel} FCFA)`
-            : "Activer";
-        return `
-          <div class="plan-card ${active ? "active-plan" : ""}">
-            <div>
-              <span class="badge ${active ? "badge-ok" : "badge-info"}">${active ? "ACTIF" : "PLAN IA"}</span>
-              <div style="font-weight:700;font-size:1.05rem;">${p.nom_formule}</div>
-              <div class="plan-price">${!estPayant ? "Gratuit" : `${p.tarif_mensuel} FCFA/mois`}</div>
-              <p style="font-size:0.84rem;color:var(--muted);margin-top:8px;">${p.description}</p>
+    try {
+      const res = await requester(`${API_BASE_URL}/api/abonnements/offres`, {
+        headers: { Authorization: `Bearer ${token}` }
+      }, 1, 20000);
+      if (!res.ok) throw new Error("Impossible de charger les offres.");
+      const plans = await res.json();
+      plansCache = Array.isArray(plans) ? plans : [];
+      document.getElementById("plans-grid").innerHTML = plansCache
+        .map((p) => {
+          const active = p.nom_formule === currentPlan;
+          const estPayant = Number(p.tarif_mensuel || 0) > 0;
+          const libelleBouton = active
+            ? "Plan actuel"
+            : estPayant
+              ? `Souscrire (${p.tarif_mensuel} FCFA)`
+              : "Activer";
+          return `
+            <div class="plan-card ${active ? "active-plan" : ""}">
+              <div>
+                <span class="badge ${active ? "badge-ok" : "badge-info"}">${active ? "ACTIF" : "PLAN IA"}</span>
+                <div style="font-weight:700;font-size:1.05rem;">${p.nom_formule}</div>
+                <div class="plan-price">${!estPayant ? "Gratuit" : `${p.tarif_mensuel} FCFA/mois`}</div>
+                <p style="font-size:0.84rem;color:var(--muted);margin-top:8px;">${p.description}</p>
+              </div>
+              <button type="button" class="btn-primary" onclick="choisirPlan('${p.nom_formule}')">
+                ${libelleBouton}
+              </button>
             </div>
-            <button type="button" class="btn-primary" onclick="choisirPlan('${p.nom_formule}')">
-              ${libelleBouton}
-            </button>
-          </div>
-        `;
-      })
-      .join("");
+          `;
+        })
+        .join("");
+    } catch (err) {
+      showAlert(err && err.message ? err.message : "Erreur lors du chargement des plans.");
+    }
   }
 
   function fermerModalPaiement() {
@@ -630,29 +671,33 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   async function activerPlanEnBase(nomFormule, recapPaiement = "") {
-    const res = await fetch(`${API_BASE_URL}/api/usager/abonnement`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`
-      },
-      body: JSON.stringify({ nom_formule: nomFormule })
-    });
-    const user = await res.json();
-    if (!res.ok) {
-      showAlert(user.detail || "Erreur lors de l'activation du plan.");
-      return;
+    try {
+      const res = await requester(`${API_BASE_URL}/api/usager/abonnement`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ nom_formule: nomFormule })
+      }, 1, 20000);
+      const user = await res.json();
+      if (!res.ok) {
+        showAlert(user.detail || "Erreur lors de l'activation du plan.");
+        return;
+      }
+      saveSession(token, user);
+      currentPlan = user.formule_abonnement;
+      document.getElementById("u-plan-badge").textContent = `Plan IA : ${currentPlan}`;
+      showAlert(
+        recapPaiement
+          ? `Paiement confirmé (${recapPaiement}) • Plan ${currentPlan} activé.`
+          : `Plan ${currentPlan} activé.`,
+        "success"
+      );
+      await chargerPlans();
+    } catch (err) {
+      showAlert(err && err.message ? err.message : "Erreur lors de l'activation du plan.");
     }
-    saveSession(token, user);
-    currentPlan = user.formule_abonnement;
-    document.getElementById("u-plan-badge").textContent = `Plan IA : ${currentPlan}`;
-    showAlert(
-      recapPaiement
-        ? `Paiement confirmé (${recapPaiement}) • Plan ${currentPlan} activé.`
-        : `Plan ${currentPlan} activé.`,
-      "success"
-    );
-    await chargerPlans();
   }
 
   window.choisirPlan = async (nomFormule) => {
@@ -745,23 +790,28 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   async function chargerHistorique() {
     const box = document.getElementById("historique-list");
-    const res = await fetch(`${API_BASE_URL}/api/usager/historique`, {
-      headers: { Authorization: `Bearer ${token}` }
-    });
-    const items = await res.json();
-    box.innerHTML = items.length
-      ? items
-          .map(
-            (i) => `
-            <div class="med-card" style="margin-bottom:10px;">
-              <div style="font-size:0.75rem;color:var(--muted)">${new Date(i.date_creation).toLocaleString("fr-FR")} • ${i.medicament_detecte || "Général"}</div>
-              <div><strong>Question :</strong> ${nettoyerTexteAffichage(i.question)}</div>
-              <div style="margin-top:4px;white-space:pre-line;">${nettoyerTexteAffichage(i.reponse_ia)}</div>
-            </div>
-          `
-          )
-          .join("")
-      : "<p style='color:var(--muted)'>Aucune consultation enregistrée.</p>";
+    try {
+      const res = await requester(`${API_BASE_URL}/api/usager/historique`, {
+        headers: { Authorization: `Bearer ${token}` }
+      }, 1, 20000);
+      if (!res.ok) throw new Error("Impossible de charger l'historique.");
+      const items = await res.json();
+      box.innerHTML = items.length
+        ? items
+            .map(
+              (i) => `
+              <div class="med-card" style="margin-bottom:10px;">
+                <div style="font-size:0.75rem;color:var(--muted)">${new Date(i.date_creation).toLocaleString("fr-FR")} • ${i.medicament_detecte || "Général"}</div>
+                <div><strong>Question :</strong> ${nettoyerTexteAffichage(i.question)}</div>
+                <div style="margin-top:4px;white-space:pre-line;">${nettoyerTexteAffichage(i.reponse_ia)}</div>
+              </div>
+            `
+            )
+            .join("")
+        : "<p style='color:var(--muted)'>Aucune consultation enregistrée.</p>";
+    } catch (err) {
+      box.innerHTML = `<p style='color:var(--muted)'>${err && err.message ? err.message : "Erreur de chargement."}</p>`;
+    }
   }
 
   await chargerProfil();
