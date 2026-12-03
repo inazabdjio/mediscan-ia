@@ -203,11 +203,3 @@
   <script src="js/usager.js"></script>
 </body>
 </html>
-```[cite: 15]
-
-### Récapitulatif de ce que tu as maintenant
-* **`gemini_service.py`** : modèles Gemini rapides et actifs avec bascule automatique (*fallback*) sur les erreurs `503` / `429` / `UNAVAILABLE`[cite: 13].
-* **`frontend/js/config.js`** : réveil sur `/health` et `fetchWithRetry` avec *timeout* contrôlé de 50 s[cite: 2].
-* **`frontend/js/usager.js`** & **`frontend/usager.html`** : appels réseau sécurisés, messages d'erreur clairs et réinitialisation systématique du bouton/spinner dans `finally`[cite: 14, 15].
-
-Tu peux faire ton commit et push sur `main`, lancer le workflow GitHub Actions, installer le nouvel APK et tester sereinement.
