@@ -6,9 +6,29 @@ document.addEventListener("DOMContentLoaded", async () => {
   const tabLogin = document.getElementById("tab-login");
   const tabRegister = document.getElementById("tab-register");
   const loginForm = document.getElementById("login-form");
+  const loginEmailInput = document.getElementById("login-email");
+  const loginPasswordInput = document.getElementById("login-password");
   const registerForm = document.getElementById("register-form");
   const regRole = document.getElementById("reg-role");
   const proFields = document.getElementById("pro-fields");
+
+  const DEFAULT_ACCOUNTS = {
+    ADMIN: {
+      label: "Administrateur",
+      email: "aminiadmin@gmail.com",
+      password: "AMINI ADMIN"
+    },
+    PRO: {
+      label: "Professionnel de la santé",
+      email: "toto@gmail.com",
+      password: "TOTO ANDANG"
+    },
+    USAGER: {
+      label: "Usager",
+      email: "inazabdjio@gmail.com",
+      password: "inalove"
+    }
+  };
 
   function showAlert(msg, type = "error") {
     alertBox.textContent = msg;
@@ -24,6 +44,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (sessionLoader) sessionLoader.classList.add("hidden");
     if (authWrapper) authWrapper.classList.remove("hidden");
   }
+
+  document.querySelectorAll("[data-fill-role]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const roleKey = btn.getAttribute("data-fill-role");
+      const account = DEFAULT_ACCOUNTS[roleKey];
+      if (!account) return;
+      clearAlert();
+      if (loginEmailInput) loginEmailInput.value = account.email;
+      if (loginPasswordInput) loginPasswordInput.value = account.password;
+      showAlert(`Identifiants ${account.label} pré-remplis.`, "success");
+    });
+  });
 
   const existingToken = getToken();
   if (existingToken) {
@@ -86,8 +118,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: document.getElementById("login-email").value.trim(),
-          mot_de_passe: document.getElementById("login-password").value
+          email: loginEmailInput.value.trim(),
+          mot_de_passe: loginPasswordInput.value
         })
       });
       const data = await res.json();
